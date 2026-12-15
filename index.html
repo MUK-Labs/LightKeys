@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>DMX over Browser</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="dmx.js"></script>
+  <script defer src="stage.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="plug" viewBox="0 0 24 24"><path d="M8 3v6m8-6v6M5 9h14m-12 0v4a5 5 0 0 0 10 0V9m-5 9v4"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6C12 12.5 12 13 12 14m0 3h.01"/></symbol>
+    <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M7 5v14m10-14v14" stroke-width="4"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="power" viewBox="0 0 24 24"><path d="M12 2v9M6.5 5.5a9 9 0 1 0 11 0"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  </svg>
+
+  <header>
+    <div class="wrap bar">
+      <h1><svg class="logo" viewBox="0 0 36 32" aria-hidden="true"><path d="M2 24 10 8m1 20L23 4m-3 24L30 8m-1 16 4-8"/></svg>DMX<span>over Browser</span></h1>
+      <span class="status" role="status">Preview mode</span>
+      <button class="accent" id="usb"><svg><use href="#plug"/></svg><span>Connect USB</span></button>
+      <button class="icon" id="guide" title="Quick guide" aria-label="Quick guide"><svg><use href="#help"/></svg></button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p id="notice" role="alert" hidden></p>
+    <section class="theater" aria-label="Lighting preview">
+      <div id="stage">
+        <canvas aria-label="Simulated lamps in numerical order from left to right"></canvas>
+        <div class="stage-bar">
+          <span id="preview-label">Stage preview</span>
+          <button id="screen-light" title="Use this display as a light"><svg><use href="#screen"/></svg>Screen light</button>
+          <button id="enlarge" class="icon" aria-label="Expand preview" title="Expand preview"><svg><use href="#expand"/></svg></button>
+        </div>
+        <div id="display" hidden>
+          <div class="display-bar">
+            <label>Screen light <select aria-label="Light to show on screen"></select></label>
+            <button class="icon" id="exit-screen" aria-label="Exit screen light"><svg><use href="#cross"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="scene-bar">
+        <h2>Scenes</h2>
+        <div id="scenes"></div>
+        <button id="cycle" aria-pressed="false"><svg><use href="#play"/></svg><span>Auto cycle</span></button>
+      </div>
+    </section>
+
+    <section aria-labelledby="heading">
+      <div class="section-bar">
+        <h2 id="heading">Lamps</h2><span id="rig"></span>
+        <button id="patch"><svg><use href="#sliders"/></svg>Edit patch</button>
+      </div>
+      <div id="fixtures"></div>
+    </section>
+
+    <section class="master" aria-label="Master controls">
+      <h2><svg><use href="#sun"/></svg>Master</h2>
+      <div class="level">
+        <input type="range" id="master" value="80" aria-label="Master brightness">
+        <output for="master"></output>
+      </div>
+      <button id="blackout" aria-pressed="false"><svg><use href="#power"/></svg><span>Blackout</span></button>
+    </section>
+  </main>
+
+  <template id="fixture">
+    <article>
+      <div class="fixture-top">
+        <button class="channels" title="Edit all nine channels"><span class="lamp-name"></span><svg><use href="#chevron"/></svg><span class="address"></span></button>
+        <label class="color"><input type="color"><svg><use href="#chevron"/></svg></label>
+      </div>
+      <div class="level"><input type="range"><output></output></div>
+    </article>
+  </template>
+
+  <dialog id="patch-dialog" aria-labelledby="patch-title">
+    <form>
+      <h2 id="patch-title">Edit patch</h2>
+      <p>Set each Monet PAR to 9-channel mode. Match the addresses here to the numbers on the lamps.</p>
+      <div class="patch-grid">
+        <label>Lamps<input id="count" type="number" min="1" max="56" required></label>
+        <label>First address<input id="first" type="number" min="1" max="504" required></label>
+        <label>Spacing<input id="spacing" type="number" min="9" max="503" required></label>
+      </div>
+      <p>Spacing of 10 leaves one unused channel between lamps. Use 9 for consecutive blocks.</p>
+      <fieldset><legend>Start addresses</legend><div id="addresses"></div></fieldset>
+      <button type="button" id="defaults">Reset to eight lamps</button>
+      <p role="alert" hidden></p>
+      <footer>
+        <button type="button" class="cancel">Cancel</button>
+        <button class="accent">Save patch</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="channels-dialog" aria-labelledby="channels-title">
+    <h2 id="channels-title"></h2>
+    <p id="channel-info"></p>
+    <div id="channel-list"></div>
+    <p>UV appears violet on screen. Strobe and presets affect real lamps only. Leave both at 0 for steady manual color.</p>
+    <footer>
+      <button id="reset-effects">Clear strobe &amp; presets</button>
+      <button class="accent cancel">Done</button>
+    </footer>
+  </dialog>
+  <dialog id="connect-dialog" aria-labelledby="connect-title">
+    <h2 id="connect-title">Connect DMX USB Pro</h2>
+    <div id="serial-help">
+      <p>Plug in the ENTTEC DMX USB Pro and close QLC+ so the port is available. Choose the Pro’s USB serial port when prompted.</p>
+      <p>Check that your fixtures match this patch.</p>
+      <div id="summary"></div>
+      <p id="effect-warning" role="alert" hidden></p>
+      <p>Connection starts in blackout. All 512 channels will be set to zero. Use <strong>Restore lights</strong> to send the preview. Unpatched channels stay at zero.</p>
+      <footer>
+        <button class="cancel">Cancel</button>
+        <button id="select" class="accent">Choose USB port</button>
+      </footer>
+    </div>
+    <div id="unsupported" hidden>
+      <p>USB output needs Web Serial. Open this page in desktop Chrome or Edge over HTTPS or on localhost. The preview and screen light work without USB.</p>
+      <footer><button class="cancel">Close</button></footer>
+    </div>
+  </dialog>
+  <dialog id="guide-dialog" aria-labelledby="guide-title">
+    <h2 id="guide-title">Quick guide</h2>
+    <h3>Try a scene</h3>
+    <p>Pick a palette or press Auto cycle to fade between them. The beams follow the lamps from left to right. Click a swatch to change RGB, or a lamp name for all nine channels. Scenes clear white, amber, UV, strobe and presets. They keep each lamp’s brightness.</p>
+    <p>DMX shows the physical channel. WLED8 shows the corresponding DMX4Live control number for the first eight lamps. Hover over the number to see its path.</p>
+    <h3>Use the screen as a light</h3>
+    <p>Choose Screen light to fill this display with one lamp’s color. Tap to show the controls and choose another lamp. Press Escape or × to return.</p>
+    <h3>Control real lights</h3>
+    <p>Use Edit patch to set the lamp count and addresses. Close QLC+, then connect the ENTTEC DMX USB Pro in desktop Chrome or Edge. Disconnect before changing the patch.</p>
+    <p>Blackout sends zeros across the entire universe. Disconnect before closing the page. A powered Pro may repeat its last frame if you close the tab or lose the connection.</p>
+    <footer><button class="accent cancel">Got it</button></footer>
+  </dialog>
+</body>
+</html>
