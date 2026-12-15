@@ -14,6 +14,7 @@
 }
 * { box-sizing: border-box }
 body, h1, h2, h3, p { margin: 0 }
+body { display: flex; flex-direction: column; height: 100dvh }
 [hidden], .icons { display: none !important }
 svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
 button, select, input { font: inherit; color: inherit; cursor: pointer }
@@ -51,7 +52,8 @@ h1 span { font-weight: 500; margin-left: .23em }
 .connected::before { background: #67e4bd; box-shadow: 0 0 10px #3bffc577 }
 #guide { margin-right: -8px }
 #guide svg { width: 21px; height: 21px }
-main { padding: clamp(18px, 3vh, 32px) 0 32px }
+main { display: flex; flex-direction: column; min-height: 0; padding: clamp(18px, 3vh, 32px) 0 32px }
+.desk { overflow-y: auto; scrollbar-width: thin; padding-inline: 5px; margin-inline: -5px }
 .theater, article, .master, dialog { border: 1px solid var(--line); background: var(--panel); border-radius: 15px }
 .theater { overflow: hidden }
 #stage { isolation: isolate; position: relative; height: clamp(255px, 38vh, min(430px, 32vw)); background: #06070a }
@@ -109,7 +111,7 @@ input[type=range]::-moz-range-track { height: 5px; background: var(--track); bor
 input[type=range]::-webkit-slider-thumb { appearance: none; margin-top: -5.5px; height: 16px; width: 16px; background: #fafaff; border-radius: 50%; box-shadow: 0 1px 5px #0007 }
 input[type=range]::-moz-range-thumb { height: 16px; width: 16px; background: #fafaff; border-radius: 50%; border: 0 }
 output { color: #dddde7; font-size: 14px; font-variant-numeric: tabular-nums; min-width: 3.1em; text-align: right }
-.master { position: sticky; bottom: 8px; z-index: 1; box-shadow: 0 6px 12px #0006; margin-top: 18px; padding: 18px 21px; gap: 28px }
+.master { flex: none; box-shadow: 0 6px 12px #0006; margin-top: 18px; padding: 18px 21px; gap: 28px }
 .master h2 svg { color: var(--accent); width: 21px; height: 21px }
 .master .level { flex: 1; gap: 18px }
 #blackout { background-color: #291d24; border-color: #61313f; color: #ff96a8; font-weight: 600; min-width: 135px }
@@ -199,8 +201,8 @@ legend { color: #dddde7; padding-inline: 5px; font-size: 14px }
 }
 @media (max-width: 650px) {
   .wrap { width: calc(100% - 28px) }
-  main { padding: 12px 0 }
-  #stage { height: clamp(178px, 100svh - 682px, 220px) }
+  main { padding: 10px 0 }
+  #stage { height: clamp(162px, 100svh - 702px, 220px) }
   .bar { gap: 5px }
   .status { font-size: 0; gap: 0 }
   .status:not(.connected) { display: none }

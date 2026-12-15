@@ -37,35 +37,37 @@
 
   <main class="wrap">
     <p id="notice" role="alert" hidden></p>
-    <section class="theater" aria-label="Lighting preview">
-      <div id="stage">
-        <canvas aria-label="Simulated lamps in numerical order from left to right"></canvas>
-        <div class="stage-bar">
-          <span id="preview-label">Stage preview</span>
-          <button id="screen-light" title="Use this display as a light"><svg><use href="#screen"/></svg>Screen light</button>
-          <button id="enlarge" class="icon" aria-label="Expand preview" title="Expand preview"><svg><use href="#expand"/></svg></button>
-        </div>
-        <div id="display" hidden>
-          <div class="display-bar">
-            <label>Screen light <select aria-label="Light to show on screen"></select></label>
-            <button class="icon" id="exit-screen" aria-label="Exit screen light"><svg><use href="#cross"/></svg></button>
+    <div class="desk">
+      <section class="theater" aria-label="Lighting preview">
+        <div id="stage">
+          <canvas aria-label="Simulated lamps in numerical order from left to right"></canvas>
+          <div class="stage-bar">
+            <span id="preview-label">Stage preview</span>
+            <button id="screen-light" title="Use this display as a light"><svg><use href="#screen"/></svg>Screen light</button>
+            <button id="enlarge" class="icon" aria-label="Expand preview" title="Expand preview"><svg><use href="#expand"/></svg></button>
+          </div>
+          <div id="display" hidden>
+            <div class="display-bar">
+              <label>Screen light <select aria-label="Light to show on screen"></select></label>
+              <button class="icon" id="exit-screen" aria-label="Exit screen light"><svg><use href="#cross"/></svg></button>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="scene-bar">
-        <h2>Scenes</h2>
-        <div id="scenes"></div>
-        <button id="cycle" aria-pressed="false"><svg><use href="#play"/></svg><span>Auto cycle</span></button>
-      </div>
-    </section>
+        <div class="scene-bar">
+          <h2>Scenes</h2>
+          <div id="scenes"></div>
+          <button id="cycle" aria-pressed="false"><svg><use href="#play"/></svg><span>Auto cycle</span></button>
+        </div>
+      </section>
 
-    <section aria-labelledby="heading">
-      <div class="section-bar">
-        <h2 id="heading">Lamps</h2><span id="rig"></span>
-        <button id="patch"><svg><use href="#sliders"/></svg>Edit patch</button>
-      </div>
-      <div id="fixtures"></div>
-    </section>
+      <section aria-labelledby="heading">
+        <div class="section-bar">
+          <h2 id="heading">Lamps</h2><span id="rig"></span>
+          <button id="patch"><svg><use href="#sliders"/></svg>Edit patch</button>
+        </div>
+        <div id="fixtures"></div>
+      </section>
+    </div>
 
     <section class="master" aria-label="Master controls">
       <h2><svg><use href="#sun"/></svg>Master</h2>
