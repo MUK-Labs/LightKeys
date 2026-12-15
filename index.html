@@ -10,6 +10,7 @@
   <script defer src="dmx.js"></script>
   <script defer src="stage.js"></script>
   <script defer src="behaviors.js"></script>
+  <script defer src="midi.js"></script>
   <script defer src="inputs.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -74,6 +75,7 @@
             <div class="sources">
               <button id="mic" aria-label="Microphone" aria-pressed="false" title="Use microphone for Engagement"><svg><use href="#microphone"/></svg><span>Mic</span></button>
               <button id="midi" aria-pressed="false" title="Listen for MIDI control changes"><svg><use href="#piano"/></svg>MIDI</button>
+              <button id="learn" aria-label="MIDI Learn" aria-haspopup="dialog"><span>MIDI </span>Learn</button>
               <button id="settings" title="Input settings" aria-label="Input settings"><svg><use href="#sliders"/></svg></button>
             </div>
           </div>
@@ -104,7 +106,7 @@
     <section class="master" aria-label="Master controls">
       <h2><svg><use href="#sun"/></svg>Master</h2>
       <div class="level">
-        <input type="range" id="master" value="80" aria-label="Master brightness">
+        <input type="range" id="master" value="80" step="any" aria-label="Master brightness">
         <output for="master"></output>
       </div>
       <button id="blackout" aria-pressed="false"><svg><use href="#power"/></svg><span>Blackout</span></button>
@@ -129,20 +131,36 @@
       <label class="setting">Mic gain<input id="gain" type="range" min="-24" max="30" value="0"><output for="gain"></output></label>
       <label class="setting">Threshold<input id="threshold" type="range" min="10" max="95" value="55"><output for="threshold"></output></label>
       <p>Accents triggers above the threshold and rearms below <span id="rearm"></span>. Beat chase listens for bass hits independently.</p>
-      <h3>MIDI</h3>
-      <p>Enable MIDI on the desk to list devices. Send the behavior number directly, from 0 to 4. Engagement accepts 0 to 127.</p>
-      <label class="setting">Device<select id="midi-port"><option value="">All inputs</option></select></label>
-      <div class="patch-grid">
-        <label>Channel<select id="midi-channel"><option value="0">All</option></select></label>
-        <label>Behavior CC<input id="behavior-cc" type="number" min="0" max="127" required value="20"></label>
-        <label>Engagement CC<input id="energy-cc" type="number" min="0" max="127" required value="21"></label>
-      </div>
-      <p role="alert" hidden></p>
+      <p>Use <strong>MIDI Learn</strong> on the desk for devices, channels and controller assignments.</p>
       <footer>
         <button type="button" class="cancel">Cancel</button>
         <button class="accent">Save settings</button>
       </footer>
     </form>
+  </dialog>
+  <dialog id="midi-dialog" aria-labelledby="learn-title">
+    <div class="map-top">
+      <h2 id="learn-title">MIDI Learn</h2>
+      <button id="enable-midi"><svg><use href="#piano"/></svg>Enable MIDI</button>
+    </div>
+    <p>Click Learn, then move a knob or fader. You can also type a CC number or clear the field to unassign it.</p>
+    <div class="map-source">
+      <label>Device<select id="midi-port"><option value="">All inputs</option></select></label>
+      <label>Channel<select id="midi-channel"><option value="0">All</option></select></label>
+    </div>
+    <div class="map-status">
+      <span id="learn-state" role="status"></span>
+      <button id="move-cc" hidden>Move CC</button>
+      <button id="cancel-learn" hidden>Cancel</button>
+    </div>
+    <div id="map-list" role="group" aria-label="Control assignments"></div>
+    <div class="map-note">Use <strong>Number</strong> for exact values in Ableton or <strong>Knob</strong> for a full sweep. MIDI control pauses while this window is open.</div>
+    <div id="save-error" role="alert" hidden>Storage unavailable. Changes last only for this session.</div>
+    <footer>
+      <button id="reset-map">Reset defaults</button>
+      <span id="map-saved">Saved locally</span>
+      <button class="accent" id="map-done">Done</button>
+    </footer>
   </dialog>
   <dialog id="patch-dialog" aria-labelledby="patch-title">
     <form>
@@ -198,7 +216,9 @@
     <p>DMX shows the physical channel. WLED8 shows the corresponding DMX4Live control number for the first eight lamps. Hover over the number to see its path.</p>
     <h3>Animate the lamps</h3>
     <p>Choose a Behavior, then move Engagement or enable Mic. Try Wander for a drifting spotlight, Accents for loud attacks, Momentum for a long build or Beat chase for a kick drum. The lamp faders set maximum levels. Choose 0 · Manual to return to them.</p>
-    <p>Enable MIDI to select behaviors with CC 20 and set Engagement with CC 21. Use the sliders button beside MIDI to change the channel, CCs, mic gain and threshold.</p>
+    <p>Enable MIDI to control LightKeys from Ableton or a controller. Open MIDI Learn to see the current CCs and assign knobs or sliders. The settings button adjusts mic gain and threshold.</p>
+    <h3>Choose a palette by number</h3>
+    <p>0 Spectrum · 1 Sunset · 2 Ocean · 3 Bloom · 4 White. A palette change stops Auto cycle and keeps the current behavior, master and lamp levels.</p>
     <h3>Use the screen as a light</h3>
     <p>Choose Screen light to fill this display with one lamp’s color. Tap to show the controls and choose another lamp. Press Escape or × to return.</p>
     <h3>Control real lights</h3>

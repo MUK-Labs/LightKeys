@@ -1,21 +1,36 @@
 // Inputs are permission-gated independently of USB. Nothing opens on page load.
-function createInputs({ select, engage, wake }) {
+function createInputs({ control, counts, engage, wake }) {
   const get = selector => document.querySelector(selector);
-  const mic = get('#mic'), midi = get('#midi'), port = get('#midi-port');
+  const mic = get('#mic');
   const dialog = get('#input-dialog');
-  const channel = get('#midi-channel');
   const gain = get('#gain'), threshold = get('#threshold');
   const mappingKey = 'lightkeys.inputs.v1';
-  const defaults = { behavior: 20, engagement: 21, channel: 0, port: '', gain: 0, threshold: 55 };
-  let settings = { ...defaults };
-  try { Object.assign(settings, JSON.parse(localStorage.getItem(mappingKey))); }
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(mappingKey)); }
   catch { /* Defaults also work with storage blocked. */ }
+  const settings = {
+    ...MidiMap.restore(saved, DMX.maxLights),
+    channel: Number.isInteger(saved?.channel) && saved.channel >= 1 && saved.channel <= 16 ? saved.channel : 0,
+    port: typeof saved?.port === 'string' ? saved.port : '',
+    gain: Number.isFinite(saved?.gain) ? saved.gain : 0,
+    threshold: Number.isFinite(saved?.threshold) ? saved.threshold : 55,
+  };
 
-  let audio = null, access = null;
+  function save() {
+    try {
+      localStorage.setItem(mappingKey, JSON.stringify(settings));
+      get('#save-error').hidden = true;
+      get('#map-saved').hidden = false;
+    } catch {
+      get('#save-error').hidden = false;
+      get('#map-saved').hidden = true;
+    }
+  }
+
+  let audio = null;
   let request = 0;
   let manualLevel = Number(get('#energy').value) / 127;
   let level = manualLevel;
-  const connections = new Set();
 
   function status(source, message, warning = false) {
     const field = get('#' + source + '-state');
@@ -108,67 +123,11 @@ function createInputs({ select, engage, wake }) {
     showLevel(result.level, 'mic', result.kick);
   }
 
-  function onMessage(event) {
-    const command = Motion.decodeCC(event.data, settings);
-    if (!command) return;
-    if (command.behavior !== undefined) select(command.behavior);
-    else if (!audio?.analyser) showLevel(command.engagement, 'midi');
-  }
+  const midi = createMidiController(settings, counts, save, status, (target, value) => {
+    if (target !== 'engagement') control(target, value);
+    else if (!audio?.analyser) showLevel(value, 'midi');
+  });
 
-  function refreshPorts() {
-    const selected = dialog.open ? port.value : settings.port;
-    const available = Array.from(access?.inputs.values() ?? []).filter(input => input.state !== 'disconnected');
-    port.replaceChildren(new Option('All inputs', ''));
-    for (const input of available) port.add(new Option(input.name || 'MIDI device', input.id));
-    if (selected && !available.some(input => input.id === selected)) port.add(new Option('Saved input offline', selected));
-    port.value = selected;
-    const wanted = available.filter(input => !settings.port || input.id === settings.port);
-    for (const input of connections) {
-      if (!wanted.includes(input)) {
-        input.onmidimessage = null;
-        input.close?.().catch(() => {});
-        connections.delete(input);
-      }
-    }
-    for (const input of wanted) {
-      if (connections.has(input)) continue;
-      connections.add(input);
-      input.onmidimessage = onMessage;
-    }
-    if (!access) return;
-    const label = wanted.length === 1 ? wanted[0].name || 'MIDI' : wanted.length + ' MIDI inputs';
-    status('midi', (wanted.length ? label : 'Waiting for MIDI input') +
-      ' · CC ' + settings.behavior + ' behavior · CC ' + settings.engagement + ' engagement');
-  }
-
-  function stopMidi() {
-    if (access) access.onstatechange = null;
-    access = null;
-    refreshPorts();
-    midi.setAttribute('aria-pressed', 'false');
-    midi.title = 'Listen for MIDI control changes';
-    status('midi', '');
-  }
-
-  midi.onclick = async () => {
-    if (access) return stopMidi();
-    if (!navigator.requestMIDIAccess) return status('midi', 'Web MIDI unavailable. Try desktop Chrome or Edge.', true);
-    midi.disabled = true;
-    try {
-      access = await navigator.requestMIDIAccess({ sysex: false });
-      access.onstatechange = refreshPorts;
-      refreshPorts();
-      midi.setAttribute('aria-pressed', 'true');
-      midi.title = 'Stop listening for MIDI';
-    } catch {
-      stopMidi();
-      status('midi', 'MIDI unavailable. Check browser permissions and try again.', true);
-    } finally {
-      midi.disabled = false;
-    }
-  };
-
-  for (let i = 1; i <= 16; i++) channel.add(new Option(i, i));
   function settingsReadout() {
     for (const field of [gain, threshold]) {
       field.style.setProperty('--value', (field.value - field.min) * 100 / (field.max - field.min) + '%');
@@ -181,35 +140,21 @@ function createInputs({ select, engage, wake }) {
   get('#settings').onclick = () => {
     gain.value = settings.gain;
     threshold.value = settings.threshold;
-    get('#behavior-cc').value = settings.behavior;
-    get('#energy-cc').value = settings.engagement;
-    channel.value = settings.channel;
-    get('#input-dialog [role=alert]').hidden = true;
     settingsReadout();
-    refreshPorts();
     dialog.showModal();
   };
   dialog.querySelector('form').onsubmit = event => {
     event.preventDefault();
-    const behavior = get('#behavior-cc').valueAsNumber, engagement = get('#energy-cc').valueAsNumber;
-    if (behavior === engagement) {
-      const error = get('#input-dialog [role=alert]');
-      error.textContent = 'Use a different CC for each control.';
-      error.hidden = false;
-      return;
-    }
-    settings = { behavior, engagement, channel: Number(channel.value), port: port.value,
-      threshold: threshold.valueAsNumber, gain: gain.valueAsNumber };
-    try { localStorage.setItem(mappingKey, JSON.stringify(settings)); }
-    catch { /* Keep these settings for this session. */ }
+    settings.threshold = threshold.valueAsNumber;
+    settings.gain = gain.valueAsNumber;
+    save();
     dialog.close();
-    refreshPorts();
     wake();
   };
   window.addEventListener('pagehide', () => {
     if (audio) stopMic();
-    if (access) stopMidi();
+    midi.stop();
   });
-  return { sample, get level() { return level; }, get listening() { return Boolean(audio?.analyser); },
+  return { setLampCount: midi.setLampCount, sample, get level() { return level; }, get listening() { return Boolean(audio?.analyser); },
     get threshold() { return settings.threshold; } };
 }

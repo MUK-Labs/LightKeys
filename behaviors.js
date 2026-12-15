@@ -7,13 +7,6 @@ const Motion = (() => {
     value + (target - value) * -Math.expm1(-dt / seconds);
   const median = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 
-  function decodeCC([status, cc, value], settings) {
-    if ((status & 0xf0) !== 0xb0 || !Number.isInteger(value) || value < 0 || value > 127) return;
-    if (settings.channel && (status & 15) + 1 !== settings.channel) return;
-    if (cc === settings.behavior && value < names.length) return { behavior: value };
-    if (cc === settings.engagement) return { engagement: value / 127 };
-  }
-
   // Audio is analyzed in memory. Broadband RMS drives engagement, while
   // a separate adaptive low-band detector responds to kick attacks.
   class Listener {
@@ -176,7 +169,7 @@ const Motion = (() => {
     });
   }
 
-  return { names, Engine, Listener, BeatClock, decodeCC, apply };
+  return { names, Engine, Listener, BeatClock, apply };
 })();
 
 if (typeof module !== 'undefined') module.exports = Motion;

@@ -26,15 +26,34 @@ Select a behavior, click **Mic**, and allow microphone access. Try Beat chase wi
 
 The meter shows the audio envelope. If it stays near zero or full, open the settings button beside MIDI and adjust mic gain. The threshold controls Accents and MIDI beat triggers. Mic analysis is local. LightKeys does not record, upload or play back the audio. Press **Stop mic** to release the input.
 
-### MIDI control
+## MIDI and Ableton Live
 
-Click **MIDI** and allow access. By default all connected inputs and channels are accepted. You can select one device and channel and change both CC numbers in input settings. Settings are saved locally, and permissions are only requested when you click the corresponding button.
+Send MIDI control changes from Live to a MIDI input available in the browser, such as a virtual MIDI port. Click **MIDI** in LightKeys to listen. The default accepts all connected inputs on any channel. Use the same port and channel for all the automation lanes below.
 
-- **CC 20** selects the exact behavior number from 0 through 4. Other values are ignored.
-- **CC 21** sets Engagement from 0 through 127. You can send a continuous amplitude envelope here. For a beat pulse, send 127 followed by 0 on each kick.
-- With Mic enabled, audio takes over Engagement and beat detection. The behavior CC remains active. Turning off Mic returns to the previous manual or MIDI level.
+| Default CC | Control | Values |
+| --- | --- | --- |
+| 20 | Behavior | 0 Manual, 1 Wander, 2 Accents, 3 Momentum, 4 Beat chase |
+| 21 | Engagement | 0–127, from quiet to intense |
+| 22 | Palette | 0 Spectrum, 1 Sunset, 2 Ocean, 3 Bloom, 4 White |
+| 23 | Master | 0–127, from off to full brightness |
+| 24–31 | Lamps 1–8, respectively | 0–127 per dimmer, from off to full brightness |
 
-For example, send CC 20 with value 2 and alternate CC 21 between 0 and 100 to step through Accents. To try the long build, send CC 20 with value 3, hold CC 21 at 110 for 20 seconds, then return it to 0. Keep the tab visible for real-time playback.
+For example, send CC 20 with value 3 for Momentum and CC 22 with value 2 for Ocean. Raise CC 21 over 20 seconds, then switch CC 22 to 1. The palette changes to Sunset without restarting Momentum. Palette selection stops Auto cycle and applies the same colors as the scene buttons. It leaves the lamp and master faders in place.
+
+Lamp dimmers follow the lamp number in the desk, independent of the DMX start address. By default lamp 1 uses CC 24, lamp 2 uses 25 and each additional lamp gets the next available assignment. A behavior modulates these levels and the master scales the result. Blackout stays in effect until released on the desk.
+
+For Accents or Beat chase, send CC 21 at 127 then 0 on each attack. With Mic enabled, audio takes over Engagement and beat detection. Other CCs keep working.
+
+### Mapping knobs and faders
+
+1. Open **MIDI Learn**. Click **Enable MIDI** to list devices, or click **Learn** beside any target to start directly. Allow access when prompted.
+2. Select a device and channel if needed. Move the desired knob or slider. Only CC messages are learned. If the number is taken, choose **Move CC** to unassign the old target or **Cancel** to keep it.
+3. You can also enter a CC from 0 to 127 directly or clear a field to remove its assignment. **Reset defaults** restores the standard assignments and selector ranges.
+4. Choose **Done** to resume MIDI control. While the panel is open, MIDI messages are used for learning only.
+
+**Number** selects an exact behavior or palette ID from 0 to 4. Other values are ignored. **Knob** splits the full 0–127 travel into five choices. Learning either selector switches it to Knob automatically. Switch back to Number for exact Ableton automation.
+
+Edits are saved automatically in local storage for this browser profile and site. The MIDI device, channel, CC assignments and selector ranges persist across sessions. The offline copy and the hosted site use separate storage. Click **MIDI** again each time you open LightKeys. The mapping is independent of the current lighting levels and no configuration is uploaded.
 
 ## Connect a rig
 
@@ -48,10 +67,10 @@ For example, send CC 20 with value 2 and alternate CC 21 between 0 and 100 to st
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Function | Dimmer | Red | Green | Blue | White | Amber | UV | Strobe | Presets |
 
-The channel editor shows absolute DMX addresses and WLED8 control numbers side by side. Hover over a WLED8 number to see its path. This is a fixed mapping for lamps 1–8. These reference numbers are separate from the two behavior CCs. The channel editor exposes raw values for the last two slots because the fixture profile gives no program ranges.
+The channel editor shows absolute DMX addresses and WLED8 control numbers side by side. Hover over a WLED8 number to see its path. This is a fixed mapping for lamps 1–8. These reference numbers are separate from the MIDI Learn assignments. The channel editor exposes raw values for the last two slots because the fixture profile gives no program ranges.
 
 ## Run or host
 
-There are no build dependencies. For a local web server, run `python3 -m http.server 8000 --bind 127.0.0.1` in this directory and open [localhost](http://127.0.0.1:8000/). For GitHub Pages, serve `index.html`, `style.css`, `app.js`, `stage.js`, `behaviors.js`, `inputs.js` and `dmx.js` together over HTTPS. A standalone HTML copy with all styles and scripts embedded also works.
+There are no build dependencies. For a local web server, run `python3 -m http.server 8000 --bind 127.0.0.1` in this directory and open [localhost](http://127.0.0.1:8000/). For GitHub Pages, serve `index.html`, `style.css`, `app.js`, `stage.js`, `behaviors.js`, `midi.js`, `inputs.js` and `dmx.js` together over HTTPS. A standalone HTML copy with all styles and scripts embedded also works.
 
 Run `node --test` with Node.js 20 or newer to test the mapping, [ENTTEC message format](https://cdn.enttec.com/pdf/assets/70304/70304_DMX_USB_PRO_API.pdf), and simulated serial connection. Check actual lamps separately.

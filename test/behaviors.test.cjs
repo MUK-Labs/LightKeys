@@ -11,20 +11,6 @@ function run(engine, seconds, energy, fps = 30) {
   return engine.gains;
 }
 
-test('CC numbers select exact IDs and scale engagement independently on the chosen channel', () => {
-  const config = { channel: 2, behavior: 20, engagement: 21 };
-  for (let i = 0; i <= 4; i++) {
-    assert.deepEqual(Motion.decodeCC([0xb1, 20, i], config), { behavior: i });
-  }
-  for (const msg of [[0xb0, 20, 1], [0xb1, 20, 5], [0x91, 20, 1], [0xb1, 7, 42], [0xf8]]) {
-    assert.equal(Motion.decodeCC(msg, config), undefined);
-  }
-  for (const value of [0, 64, 127]) {
-    assert.equal(Motion.decodeCC([0xb1, 21, value], config).engagement, value / 127);
-  }
-  assert.equal(Motion.decodeCC([0xbf, 12, 4], { ...config, channel: 0, behavior: 12 }).behavior, 4);
-});
-
 test('wander changes speed and direction, with narrower focus at high engagement', () => {
   function measure(level) {
     const engine = new Motion.Engine(1, 8, 0, 128, () => .5);

@@ -57,8 +57,26 @@ let lastTap = -Infinity;
 let tempo = 128;
 let listening = false;
 for (const [i, name] of Motion.names.entries()) behavior.add(new Option(i + ' · ' + name, i));
+const paletteNames = Object.keys(palettes);
+let midiDirty = false;
+let syncEditor;
 const inputs = createInputs({
-  select: selectBehavior,
+  counts: { behavior: Motion.names.length, palette: paletteNames.length },
+  control(target, value) {
+    if (target === 'behavior') return selectBehavior(value);
+    if (target === 'palette') {
+      choosePalette(paletteNames[value]);
+    } else if (target === 'master') {
+      master.value = value * 100;
+    } else {
+      const lamp = lights[Number(target.slice(4)) - 1];
+      if (!lamp) return;
+      lamp.values[0] = Math.round(value * 255);
+    }
+    // Multiple simultaneous automation lanes share one render and USB write.
+    midiDirty = true;
+    schedule();
+  },
   engage(value, threshold, source, kick) {
     const now = seconds();
     engine.input(value, threshold, now, source);
@@ -122,7 +140,7 @@ $('#tap').onclick = () => {
 };
 
 function schedule() {
-  if (frameRequest === null && (engine.id || inputs.listening || cycle)) {
+  if (frameRequest === null && (engine.id || inputs.listening || cycle || midiDirty)) {
     frameRequest = requestAnimationFrame(animate);
   }
 }
@@ -147,8 +165,10 @@ function animate(timestamp) {
       }
     }
     if ($('#metric').textContent !== status) $('#metric').textContent = status;
-    if (cycle) {
-      cycle(timestamp);
+    if (cycle) cycle(timestamp);
+    if (cycle || midiDirty) {
+      if (midiDirty) syncEditor?.();
+      midiDirty = false;
       render();
     } else if (engine.id && !blackout) {
       output();
@@ -199,9 +219,16 @@ function stopCycle() {
   $('#cycle span').textContent = 'Auto cycle';
 }
 
-for (const name of Object.keys(palettes)) {
+function choosePalette(name) {
+  stopCycle();
+  scene = name;
+  setColors(palette(name, lights.length));
+}
+
+for (const [index, name] of paletteNames.entries()) {
   const button = document.createElement('button');
   button.dataset.name = name;
+  button.title = 'Palette ' + index + ' · ' + name;
   const swatch = document.createElement('span');
   swatch.className = 'palette';
   for (const color of palette(name, 3)) {
@@ -210,12 +237,7 @@ for (const name of Object.keys(palettes)) {
     swatch.append(sample);
   }
   button.append(swatch, name);
-  button.onclick = () => {
-    stopCycle();
-    scene = name;
-    setColors(palette(name, lights.length));
-    render();
-  };
+  button.onclick = () => { choosePalette(name); render(); };
   $('#scenes').append(button);
 }
 
@@ -224,7 +246,7 @@ $('#cycle').onclick = () => {
   $('#cycle').setAttribute('aria-pressed', 'true');
   $('#cycle use').setAttribute('href', '#pause');
   $('#cycle span').textContent = 'Pause cycle';
-  const names = Object.keys(palettes);
+  const names = paletteNames;
   let from = lights.map(l => DMX.preview(l.values));
   let index = names.indexOf(scene);
   let start = performance.now();
@@ -246,6 +268,7 @@ $('#cycle').onclick = () => {
 
 function loadPatch(addresses) {
   stopCycle();
+  inputs.setLampCount(addresses.length);
   const colors = palette(scene || 'Spectrum', addresses.length);
   lights = addresses.map((address, i) => ({
     address, values: lights[i]?.values || Uint8Array.of(255, ...colors[i], 0, 0, 0, 0, 0),
@@ -285,6 +308,9 @@ function editChannels(i) {
   stopCycle();
   const { address, values } = lights[i];
   const list = $('#channel-list');
+  const fields = [];
+  syncEditor = () => fields.forEach(sync => sync());
+  $('#channels-dialog').onclose = () => { syncEditor = null; };
   $('#channels-title').textContent = 'Lamp ' + (i + 1) + ' · Monet 9ch';
   $('#channel-info').textContent = blackout
     ? 'Blackout is active. Restore lights to see changes.'
@@ -320,6 +346,7 @@ function editChannels(i) {
     };
     number.onchange = sync;
     number.onblur = sync;
+    fields.push(sync);
     sync();
     list.append(dmx, title, range, number, control);
   });
