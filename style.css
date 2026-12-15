@@ -45,7 +45,6 @@ header { border-bottom: 1px solid #23242a }
 .bar { height: 78px; gap: 16px }
 .logo { height: 32px; width: 36px; color: var(--accent); stroke-width: 4 }
 h1 { font-size: 22px; font-weight: 750; gap: 0; letter-spacing: -.75px; margin-right: auto }
-h1 span { font-weight: 500; margin-left: .23em }
 .logo { margin-right: 11px }
 .status { color: #b4b6c3; font-size: 14px; gap: 9px; margin-right: 6px }
 .status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #aaa5bd }
@@ -84,7 +83,7 @@ h2 { font-size: 20px; letter-spacing: -.45px; font-weight: 600 }
 #cycle:enabled:hover { background-color: #2e293b }
 .section-bar, .fixture-top { justify-content: space-between }
 .section-bar { margin: 21px 0 13px }
-#patch { padding: 0 10px; height: 34px; background: transparent; border-color: transparent; color: #c2c2d0; margin-right: -8px }
+#patch { padding: 0 10px; height: 34px; background: transparent; border-color: transparent; color: #c2c2d0; margin-right: -4px }
 #patch:enabled:hover { color: var(--ink); background: var(--panel) }
 #patch svg { width: 16px }
 #fixtures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px }
@@ -253,4 +252,84 @@ legend { color: #dddde7; padding-inline: 5px; font-size: 14px }
   #channel-list { grid-template-columns: auto 53px minmax(0, 1fr) 52px auto; gap: 7px }
   #channel-list small { font-size: 11px }
   #channel-list label { font-size: 13px }
+}
+
+.motion { border-top: 1px solid var(--line); padding: 12px 21px }
+.motion-row, .engagement, .sources, #motion-info, #input-state, #tempo, .setting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.motion-row > label { font-size: 16px; font-weight: 600; letter-spacing: -.25px }
+#behavior { min-width: 175px; color: #ede8ff; background: #25232e; border-color: #494455 }
+.motion-row button, .motion-row select { height: 36px }
+.engagement { flex: 1; min-width: 0; margin: 0 12px }
+.engagement label, .setting { font-size: 14px; color: #d3d4dd }
+#energy:disabled { --tint: #68e3bf; cursor: default }
+#energy:disabled::-webkit-slider-thumb { background: #68e3bf }
+.sources { gap: 8px }
+.sources button { color: #d3d4dd; padding-inline: 12px }
+#settings { padding: 0 9px }
+.sources button[aria-pressed=true] { border-color: #4f9c86; color: #83f4d0; background: #19322c }
+#motion-info, #input-state { flex-wrap: wrap; font-size: 13px; margin-top: 9px; gap: 6px 16px; color: #b6b8c5 }
+#metric { color: var(--accent); margin-left: auto; font-variant-numeric: tabular-nums }
+#metric:empty { display: none }
+#tempo { gap: 7px; margin-left: auto }
+#tempo input, #tempo button { height: 30px; padding: 0 8px; font-size: 13px }
+#tempo input { width: 65px }
+#input-state { color: #83e6c6 }
+#input-state .warning { color: #ffba97 }
+.setting { margin-top: 12px }
+.setting input { margin-left: auto; width: 53% }
+.setting output { min-width: 4em }
+.setting select { flex: 1; min-width: 0 }
+#input-dialog .patch-grid { align-items: end }
+#input-dialog .patch-grid select { margin-top: 6px; width: 100% }
+#input-dialog p { font-size: 14px }
+article { position: relative; overflow: hidden }
+article::after {
+  content: '';
+  position: absolute;
+  height: 3px;
+  inset: auto 0 0;
+  background: var(--tint);
+  opacity: var(--motion, 0);
+  pointer-events: none;
+}
+@media (min-width: 971px) {
+  #stage { height: clamp(196px, 100dvh - 622px, min(420px, 34vw)) }
+  .desk:has(.motion > div:not(.motion-row, [hidden])) article { padding-block: 9px 6px }
+  .desk:has(.motion > div:not(.motion-row, [hidden])) article .level { margin-top: 4px }
+  .desk:has(.motion > div:not(.motion-row, [hidden])) .section-bar { margin: 9px 0 6px }
+  .desk:has(.motion > div:not(.motion-row, [hidden])) #fixtures { row-gap: 10px }
+}
+@media (min-width: 971px) and (max-height: 810px) {
+  #stage { height: clamp(180px, 100dvh - 594px, 34vw) }
+  .motion { padding-block: 9px }
+}
+@media (max-width: 1100px) {
+  .motion { padding-inline: 15px }
+  .engagement { margin-inline: 4px }
+}
+@media (max-width: 970px) {
+  .motion-row { flex-wrap: wrap; gap: 10px }
+  .engagement { order: 2; flex: 1 0 100%; margin: 0 }
+  .sources { margin-left: auto }
+}
+@media (max-width: 650px) {
+  .motion { padding: 10px }
+  .motion-row { gap: 6px }
+  .motion-row > label { position: absolute; clip-path: inset(50%) }
+  #behavior { min-width: 0; flex: 1; font-size: 13px; padding-inline: 5px }
+  .sources { gap: 5px }
+  .sources button { padding: 0 8px; font-size: 13px; gap: 4px }
+  #settings { padding: 0 6px }
+  .sources svg { width: 15px }
+  .engagement label { font-size: 13px }
+  #motion-info, #input-state { font-size: 12px; margin-top: 5px }
+  #input-dialog .patch-grid { grid-template-columns: .9fr 1fr 1.3fr }
+  #input-dialog .patch-grid select { padding: 0 4px }
+}
+@media (max-width: 390px) {
+  #midi svg, #mic span { display: none }
 }

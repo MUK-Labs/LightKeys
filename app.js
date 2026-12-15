@@ -47,10 +47,118 @@ function slider(input, value) {
   if (input.nextElementSibling?.tagName === 'OUTPUT') input.nextElementSibling.value = percent;
 }
 
+const behavior = $('#behavior');
+const bpm = $('#bpm');
+const seconds = () => performance.now() / 1000;
+let engine;
+let frameRequest = null;
+let previousFrame = -Infinity;
+let lastTap = -Infinity;
+let tempo = 128;
+let listening = false;
+for (const [i, name] of Motion.names.entries()) behavior.add(new Option(i + ' · ' + name, i));
+const inputs = createInputs({
+  select: selectBehavior,
+  engage(value, threshold, source, kick) {
+    const now = seconds();
+    engine.input(value, threshold, now, source);
+    if (kick && engine.id === 4) engine.clock.hit(now);
+  },
+  wake() {
+    if (listening !== inputs.listening) {
+      listening = inputs.listening;
+      engine.clock = new Motion.BeatClock(seconds(), tempo);
+    }
+    describeBehavior();
+    schedule();
+  },
+});
+
+slider($('#energy'), 64);
+
+function describeBehavior() {
+  const hints = [
+    'Choose a behavior to turn sound into movement.',
+    'Follow a roaming spotlight. Raise Engagement for faster, sharper turns.',
+    'Cross ' + inputs.threshold + '% to shift the light. Drop below ' + Math.round(inputs.threshold * .68) + '% to rearm.',
+    'Sustained energy brings more lamps in. They linger as the sound fades.',
+    listening ? 'Listening for the kick drum.' : 'Set a tempo, tap the beat or send peaks on the Engagement CC.',
+  ];
+  $('#motion-info').hidden = !engine.id && !listening;
+  $('#hint').textContent = hints[engine.id];
+  $('#tempo').hidden = engine.id !== 4 || listening;
+  $('#metric').textContent = '';
+}
+
+function selectBehavior(id) {
+  if (engine?.id === id && engine.count === lights.length) return;
+  const previous = engine;
+  engine = new Motion.Engine(id, lights.length, seconds(), tempo);
+  lastTap = -Infinity;
+  if (id && previous?.count === lights.length) engine.gains.set(previous.gains);
+  behavior.value = id;
+  describeBehavior();
+  render();
+  schedule();
+}
+
+behavior.onchange = () => selectBehavior(Number(behavior.value));
+bpm.onchange = () => {
+  if (bpm.validity.valid && bpm.value) {
+    tempo = bpm.valueAsNumber;
+    engine.clock = new Motion.BeatClock(seconds(), tempo);
+  }
+  bpm.value = tempo;
+};
+$('#tap').onclick = () => {
+  const now = seconds();
+  const interval = now - lastTap;
+  if (interval > 1.05) engine.clock = new Motion.BeatClock(now, tempo);
+  if (interval < .28) return;
+  engine.clock.hit(now);
+  lastTap = now;
+  tempo = Math.max(60, Math.min(200, Math.round(60 / engine.clock.period)));
+  bpm.value = tempo;
+};
+
+function schedule() {
+  if (frameRequest === null && (engine.id || inputs.listening || cycle)) {
+    frameRequest = requestAnimationFrame(animate);
+  }
+}
+
+function animate(timestamp) {
+  frameRequest = null;
+  if (timestamp - previousFrame >= 32) {
+    previousFrame = timestamp;
+    inputs.sample(seconds());
+    const now = seconds();
+    engine.frame(now, inputs.level, listening);
+    let status = '';
+    if (engine.id === 2) status = engine.accents + (engine.accents === 1 ? ' hit · ' : ' hits · ') + (engine.armed ? 'Armed' : 'Held');
+    if (engine.id === 3) status = 'Density ' + Math.round(engine.density * 100) + '%';
+    if (engine.id === 4) {
+      const clock = engine.clock;
+      if (listening && now - clock.lastHit > 2.15 * clock.period) status = 'Waiting for beat';
+      else if (listening && clock.intervals.length) status = Math.round(60 / clock.period) + ' BPM';
+      else if (!listening && document.activeElement !== bpm) {
+        const measured = Math.round(60 / clock.period);
+        if (bpm.valueAsNumber !== measured) bpm.value = measured;
+      }
+    }
+    if ($('#metric').textContent !== status) $('#metric').textContent = status;
+    if (cycle) {
+      cycle(timestamp);
+      render();
+    } else if (engine.id && !blackout) {
+      output();
+    }
+  }
+  schedule();
+}
+
 function render() {
-  const brightness = Number(master.value);
-  slider(master, brightness);
-  if (device) device.send(DMX.universe(lights, brightness, blackout));
+  slider(master, Number(master.value));
   lights.forEach(({ values }, i) => {
     const { card, pick, dim, channels } = controls[i];
     slider(dim, values[0]);
@@ -64,17 +172,27 @@ function render() {
   $('#blackout').setAttribute('aria-pressed', blackout);
   $('#blackout span').textContent = blackout ? 'Restore lights' : 'Blackout';
   $('#preview-label').textContent = blackout ? 'Blackout' : 'Stage preview';
+  output();
+}
+
+function output() {
+  const brightness = Number(master.value);
+  const current = engine.id ? Motion.apply(lights, engine.gains) : lights;
+  if (device) device.send(DMX.universe(current, brightness, blackout));
+  for (const [i, control] of controls.entries()) {
+    const activity = engine.id && !blackout ? current[i].values[0] / 255 : 0;
+    control.card.style.setProperty('--motion', activity);
+  }
   if (!display.hidden) {
-    const { values } = lights[Number(screenLamp.value)];
+    const { values } = current[Number(screenLamp.value)];
     const power = blackout ? 0 : values[0] * brightness / 25500;
     display.style.background = hex(DMX.preview(values).map(v => Math.round(v * power)));
   } else {
-    preview(lights, brightness, blackout);
+    preview(current, brightness, blackout);
   }
 }
 
 function stopCycle() {
-  if (cycle) cancelAnimationFrame(cycle);
   cycle = null;
   $('#cycle').setAttribute('aria-pressed', 'false');
   $('#cycle use').setAttribute('href', '#play');
@@ -109,13 +227,10 @@ $('#cycle').onclick = () => {
   const names = Object.keys(palettes);
   let from = lights.map(l => DMX.preview(l.values));
   let index = names.indexOf(scene);
-  let start = performance.now(), last = 0;
+  let start = performance.now();
   let to = palette(names[(index + 1) % names.length], lights.length);
-  function tick(now) {
-    cycle = requestAnimationFrame(tick);
-    if (now - last < 33) return;
-    last = now;
-    const t = Math.min(1, (now - start) / 4200);
+  cycle = now => {
+    const t = Math.max(0, Math.min(1, (now - start) / 4200));
     setColors(from.map((v, i) => mix(v, to[i], t * t * (3 - 2 * t))));
     scene = null;
     if (t >= 1) {
@@ -125,9 +240,8 @@ $('#cycle').onclick = () => {
       from = to;
       to = palette(names[(index + 1) % names.length], lights.length);
     }
-    render();
-  }
-  cycle = requestAnimationFrame(tick);
+  };
+  schedule();
 };
 
 function loadPatch(addresses) {
@@ -163,7 +277,8 @@ function loadPatch(addresses) {
     $('#fixtures').append(card);
     return { card, channels, pick, dim };
   });
-  render();
+  if (engine?.count === lights.length) render();
+  else selectBehavior(Number(behavior.value));
 }
 
 function editChannels(i) {
@@ -173,7 +288,8 @@ function editChannels(i) {
   $('#channels-title').textContent = 'Lamp ' + (i + 1) + ' · Monet 9ch';
   $('#channel-info').textContent = blackout
     ? 'Blackout is active. Restore lights to see changes.'
-    : 'Values run from 0 to 255. Master scales the dimmer to ' + master.value + '%.';
+    : 'Values run from 0 to 255. Master scales the dimmer to ' + master.value + '%.' +
+      (engine.id ? ' The behavior modulates this level.' : '');
   list.innerHTML = '<small>DMX</small><small>Channel</small><small></small><small>Value</small><small>WLED8</small>';
   DMX.mapping(i + 1, address).forEach(({ name, channel, key, path }, j) => {
     const dmx = document.createElement('small');

@@ -4,15 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>DMX over Browser</title>
+  <title>LightKeys</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script defer src="dmx.js"></script>
   <script defer src="stage.js"></script>
+  <script defer src="behaviors.js"></script>
+  <script defer src="inputs.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="microphone" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6"/></symbol>
+    <symbol id="piano" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M8.5 4v16m7-16v16"/><path stroke-width="4" d="M8.5 5v7m7-7v7"/></symbol>
     <symbol id="plug" viewBox="0 0 24 24"><path d="M8 3v6m8-6v6M5 9h14m-12 0v4a5 5 0 0 0 10 0V9m-5 9v4"/></symbol>
     <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6C12 12.5 12 13 12 14m0 3h.01"/></symbol>
     <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
@@ -28,7 +32,7 @@
 
   <header>
     <div class="wrap bar">
-      <h1><svg class="logo" viewBox="0 0 36 32" aria-hidden="true"><path d="M2 24 10 8m1 20L23 4m-3 24L30 8m-1 16 4-8"/></svg>DMX<span>over Browser</span></h1>
+      <h1><svg class="logo" viewBox="0 0 36 32" aria-hidden="true"><path d="M2 24 10 8m1 20L23 4m-3 24L30 8m-1 16 4-8"/></svg>LightKeys</h1>
       <span class="status" role="status">Preview mode</span>
       <button class="accent" id="usb"><svg><use href="#plug"/></svg><span>Connect USB</span></button>
       <button class="icon" id="guide" title="Quick guide" aria-label="Quick guide"><svg><use href="#help"/></svg></button>
@@ -58,6 +62,34 @@
           <div id="scenes"></div>
           <button id="cycle" aria-pressed="false"><svg><use href="#play"/></svg><span>Auto cycle</span></button>
         </div>
+        <section class="motion" aria-label="Behavior controls">
+          <div class="motion-row">
+            <label for="behavior">Behavior</label>
+            <select id="behavior"></select>
+            <div class="engagement">
+              <label for="energy">Engagement</label>
+              <input id="energy" type="range" min="0" max="127" value="64">
+              <output for="energy"></output>
+            </div>
+            <div class="sources">
+              <button id="mic" aria-label="Microphone" aria-pressed="false" title="Use microphone for Engagement"><svg><use href="#microphone"/></svg><span>Mic</span></button>
+              <button id="midi" aria-pressed="false" title="Listen for MIDI control changes"><svg><use href="#piano"/></svg>MIDI</button>
+              <button id="settings" title="Input settings" aria-label="Input settings"><svg><use href="#sliders"/></svg></button>
+            </div>
+          </div>
+          <div id="motion-info" hidden>
+            <span id="hint"></span>
+            <span id="metric"></span>
+            <div id="tempo" hidden>
+              <input type="number" aria-label="Tempo in beats per minute" id="bpm" min="60" max="200" value="128">
+              <label for="bpm">BPM</label><button id="tap">Tap tempo</button>
+            </div>
+          </div>
+          <div id="input-state" hidden>
+            <span id="mic-state" role="status" hidden></span>
+            <span id="midi-state" role="status" hidden></span>
+          </div>
+        </section>
       </section>
 
       <section aria-labelledby="heading">
@@ -89,6 +121,29 @@
     </article>
   </template>
 
+  <dialog id="input-dialog" aria-labelledby="settings-title">
+    <form>
+      <h2 id="settings-title">Input settings</h2>
+      <h3>Microphone</h3>
+      <p>Enable Mic to follow sound in this browser. Audio stays on this device. While Mic is on, it takes priority over the Engagement slider and CC.</p>
+      <label class="setting">Mic gain<input id="gain" type="range" min="-24" max="30" value="0"><output for="gain"></output></label>
+      <label class="setting">Threshold<input id="threshold" type="range" min="10" max="95" value="55"><output for="threshold"></output></label>
+      <p>Accents triggers above the threshold and rearms below <span id="rearm"></span>. Beat chase listens for bass hits independently.</p>
+      <h3>MIDI</h3>
+      <p>Enable MIDI on the desk to list devices. Send the behavior number directly, from 0 to 4. Engagement accepts 0 to 127.</p>
+      <label class="setting">Device<select id="midi-port"><option value="">All inputs</option></select></label>
+      <div class="patch-grid">
+        <label>Channel<select id="midi-channel"><option value="0">All</option></select></label>
+        <label>Behavior CC<input id="behavior-cc" type="number" min="0" max="127" required value="20"></label>
+        <label>Engagement CC<input id="energy-cc" type="number" min="0" max="127" required value="21"></label>
+      </div>
+      <p role="alert" hidden></p>
+      <footer>
+        <button type="button" class="cancel">Cancel</button>
+        <button class="accent">Save settings</button>
+      </footer>
+    </form>
+  </dialog>
   <dialog id="patch-dialog" aria-labelledby="patch-title">
     <form>
       <h2 id="patch-title">Edit patch</h2>
@@ -141,6 +196,9 @@
     <h3>Try a scene</h3>
     <p>Pick a palette or press Auto cycle to fade between them. The beams follow the lamps from left to right. Click a swatch to change RGB, or a lamp name for all nine channels. Scenes clear white, amber, UV, strobe and presets. They keep each lamp’s brightness.</p>
     <p>DMX shows the physical channel. WLED8 shows the corresponding DMX4Live control number for the first eight lamps. Hover over the number to see its path.</p>
+    <h3>Animate the lamps</h3>
+    <p>Choose a Behavior, then move Engagement or enable Mic. Try Wander for a drifting spotlight, Accents for loud attacks, Momentum for a long build or Beat chase for a kick drum. The lamp faders set maximum levels. Choose 0 · Manual to return to them.</p>
+    <p>Enable MIDI to select behaviors with CC 20 and set Engagement with CC 21. Use the sliders button beside MIDI to change the channel, CCs, mic gain and threshold.</p>
     <h3>Use the screen as a light</h3>
     <p>Choose Screen light to fill this display with one lamp’s color. Tap to show the controls and choose another lamp. Press Escape or × to return.</p>
     <h3>Control real lights</h3>
