@@ -102,7 +102,7 @@ const Motion = (() => {
       if (level <= threshold * .68) this.armed = true;
       if (!this.armed || level < threshold) return;
       this.armed = false;
-      if (this.id === 4 && source === 'midi') this.clock.hit(now);
+      if (this.id === 4 && (source === 'midi' || source === 'keys')) this.clock.hit(now);
       if (this.id !== 2 || now - this.lastAccent < .11) return;
       this.accents++;
       this.lastAccent = now;

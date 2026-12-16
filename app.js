@@ -63,6 +63,7 @@ let syncEditor;
 const inputs = createInputs({
   counts: { behavior: Motion.names.length, palette: paletteNames.length },
   control(target, value) {
+    if (target === 'preset') return presets.recall(value);
     if (target === 'behavior') return selectBehavior(value);
     if (target === 'palette') {
       choosePalette(paletteNames[value]);
@@ -82,6 +83,10 @@ const inputs = createInputs({
     engine.input(value, threshold, now, source);
     if (kick && engine.id === 4) engine.clock.hit(now);
   },
+  redraw() {
+    midiDirty = true;
+    schedule();
+  },
   wake() {
     if (listening !== inputs.listening) {
       listening = inputs.listening;
@@ -89,6 +94,26 @@ const inputs = createInputs({
     }
     describeBehavior();
     schedule();
+  },
+});
+
+const presets = createPresets({
+  inputs, behaviors: Motion.names, palettes: paletteNames, maxLamps: DMX.maxLights,
+  current: () => ({ lights, behavior: Motion.names[engine.id], engagement: inputs.engagement,
+    palette: scene, scheme: inputs.scheme }),
+  apply(preset) {
+    stopCycle();
+    scene = preset.palette;
+    const colors = scene ? palette(scene, lights.length) : preset.colors;
+    lights.forEach(({ values }, i) => {
+      values.fill(0);
+      values[0] = preset.levels[i];
+      values.set(colors[i], 1);
+    });
+    selectBehavior(Motion.names.indexOf(preset.behavior), true);
+    inputs.recall(preset.engagement, preset.scheme);
+    syncEditor?.();
+    render();
   },
 });
 
@@ -108,7 +133,7 @@ function describeBehavior() {
   $('#metric').textContent = '';
 }
 
-function selectBehavior(id) {
+function selectBehavior(id, deferRender = false) {
   if (engine?.id === id && engine.count === lights.length) return;
   const previous = engine;
   engine = new Motion.Engine(id, lights.length, seconds(), tempo);
@@ -116,7 +141,7 @@ function selectBehavior(id) {
   if (id && previous?.count === lights.length) engine.gains.set(previous.gains);
   behavior.value = id;
   describeBehavior();
-  render();
+  if (!deferRender) render();
   schedule();
 }
 
@@ -140,7 +165,7 @@ $('#tap').onclick = () => {
 };
 
 function schedule() {
-  if (frameRequest === null && (engine.id || inputs.listening || cycle || midiDirty)) {
+  if (frameRequest === null && (engine.id || inputs.listening || inputs.playing || cycle || midiDirty)) {
     frameRequest = requestAnimationFrame(animate);
   }
 }
@@ -149,6 +174,7 @@ function animate(timestamp) {
   frameRequest = null;
   if (timestamp - previousFrame >= 32) {
     previousFrame = timestamp;
+    const playing = inputs.playing;
     inputs.sample(seconds());
     const now = seconds();
     engine.frame(now, inputs.level, listening);
@@ -170,7 +196,7 @@ function animate(timestamp) {
       if (midiDirty) syncEditor?.();
       midiDirty = false;
       render();
-    } else if (engine.id && !blackout) {
+    } else if ((engine.id || playing) && !blackout) {
       output();
     }
   }
@@ -197,7 +223,18 @@ function render() {
 
 function output() {
   const brightness = Number(master.value);
-  const current = engine.id ? Motion.apply(lights, engine.gains) : lights;
+  const tint = inputs.tint;
+  const current = engine.id || tint ? Motion.apply(lights, engine.gains) : lights;
+  // Apply the transient color only to the outgoing frame. Palette changes
+  // and presets remain editable underneath it, even during held chords.
+  if (tint) {
+    for (const { values } of current) {
+      for (let i = 1; i <= 6; i++) {
+        const target = tint.rgb[i - 1] ?? 0;
+        values[i] = Math.round(values[i] + (target - values[i]) * tint.amount);
+      }
+    }
+  }
   if (device) device.send(DMX.universe(current, brightness, blackout));
   for (const [i, control] of controls.entries()) {
     const activity = engine.id && !blackout ? current[i].values[0] / 255 : 0;

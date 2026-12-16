@@ -1,5 +1,5 @@
 // Inputs are permission-gated independently of USB. Nothing opens on page load.
-function createInputs({ control, counts, engage, wake }) {
+function createInputs({ control, counts, engage, wake, redraw }) {
   const get = selector => document.querySelector(selector);
   const mic = get('#mic');
   const dialog = get('#input-dialog');
@@ -12,6 +12,9 @@ function createInputs({ control, counts, engage, wake }) {
     ...MidiMap.restore(saved, DMX.maxLights),
     channel: Number.isInteger(saved?.channel) && saved.channel >= 1 && saved.channel <= 16 ? saved.channel : 0,
     port: typeof saved?.port === 'string' ? saved.port : '',
+    notePort: typeof saved?.notePort === 'string' ? saved.notePort : '',
+    noteChannel: Number.isInteger(saved?.noteChannel) && saved.noteChannel >= 1 && saved.noteChannel <= 16 ? saved.noteChannel : 0,
+    scheme: Piano.valid(saved?.scheme) ? saved.scheme : Piano.defaults(),
     gain: Number.isFinite(saved?.gain) ? saved.gain : 0,
     threshold: Number.isFinite(saved?.threshold) ? saved.threshold : 55,
   };
@@ -20,9 +23,11 @@ function createInputs({ control, counts, engage, wake }) {
     try {
       localStorage.setItem(mappingKey, JSON.stringify(settings));
       get('#save-error').hidden = true;
+      get('#key-save-error').hidden = true;
       get('#map-saved').hidden = false;
     } catch {
       get('#save-error').hidden = false;
+      get('#key-save-error').hidden = false;
       get('#map-saved').hidden = true;
     }
   }
@@ -37,12 +42,12 @@ function createInputs({ control, counts, engage, wake }) {
     field.hidden = !message;
     field.textContent = message;
     field.classList.toggle('warning', warning);
-    get('#input-state').hidden = get('#mic-state').hidden && get('#midi-state').hidden;
+    get('#input-state').hidden = get('#mic-state').hidden && get('#midi-state').hidden && get('#key-status').hidden;
   }
 
   function showLevel(value, source, kick = false) {
     level = value;
-    if (source !== 'mic') manualLevel = value;
+    if (source === 'slider' || source === 'midi') manualLevel = value;
     const input = get('#energy');
     const cc = Math.round(level * 127);
     if (input.valueAsNumber !== cc) input.value = cc;
@@ -52,6 +57,18 @@ function createInputs({ control, counts, engage, wake }) {
     engage(value, settings.threshold / 100, source, kick);
   }
   get('#energy').oninput = event => showLevel(Number(event.target.value) / 127, 'slider');
+
+  function updateSource() {
+    get('#energy').disabled = Boolean(audio?.analyser || keys.driving);
+    if (!audio?.analyser) {
+      if (keys.driving) showLevel(keys.level, 'keys');
+      else if (level !== manualLevel) showLevel(manualLevel, 'slider');
+    }
+  }
+  const keys = createKeys(settings, save, () => {
+    updateSource();
+    redraw();
+  });
 
   function stopMic(message = '') {
     request++;
@@ -64,9 +81,8 @@ function createInputs({ control, counts, engage, wake }) {
     mic.setAttribute('aria-pressed', 'false');
     mic.title = 'Use microphone for Engagement';
     mic.querySelector('span').textContent = 'Mic';
-    get('#energy').disabled = false;
     status('mic', message, Boolean(message));
-    showLevel(manualLevel, 'slider');
+    updateSource();
     wake();
   }
 
@@ -115,6 +131,10 @@ function createInputs({ control, counts, engage, wake }) {
   };
 
   function sample(now) {
+    if (keys.active) {
+      keys.sample(now);
+      if (!audio?.analyser && keys.driving) showLevel(keys.level, 'keys');
+    }
     if (!audio?.analyser) return;
     const { analyser, samples, bins, listener, context } = audio;
     analyser.getFloatTimeDomainData(samples);
@@ -125,8 +145,9 @@ function createInputs({ control, counts, engage, wake }) {
 
   const midi = createMidiController(settings, counts, save, status, (target, value) => {
     if (target !== 'engagement') control(target, value);
-    else if (!audio?.analyser) showLevel(value, 'midi');
-  });
+    else if (!audio?.analyser && !keys.driving) showLevel(value, 'midi');
+    else manualLevel = value;
+  }, keys);
 
   function settingsReadout() {
     for (const field of [gain, threshold]) {
@@ -155,6 +176,20 @@ function createInputs({ control, counts, engage, wake }) {
     if (audio) stopMic();
     midi.stop();
   });
-  return { setLampCount: midi.setLampCount, sample, get level() { return level; }, get listening() { return Boolean(audio?.analyser); },
-    get threshold() { return settings.threshold; } };
+  return {
+    setLampCount: midi.setLampCount, sample,
+    get level() { return level; },
+    get listening() { return Boolean(audio?.analyser); },
+    get playing() { return keys.active; },
+    get tint() { return keys.tint; },
+    get scheme() { return settings.scheme; },
+    get threshold() { return settings.threshold; },
+    get presetCC() { return settings.cc.preset; },
+    get engagement() { return Math.round(manualLevel * 127); },
+    recall(value, scheme) {
+      manualLevel = value / 127;
+      if (scheme.energy !== settings.scheme.energy || scheme.color !== settings.scheme.color) keys.setScheme(scheme);
+      if (!audio?.analyser && !keys.driving) showLevel(manualLevel, 'preset');
+    },
+  };
 }

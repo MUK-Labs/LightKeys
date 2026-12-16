@@ -1,7 +1,7 @@
 // Named destinations keep the controller mapping independent of the DMX patch.
 const MidiMap = (() => {
   const valid = value => Number.isInteger(value) && value >= 0 && value <= 127;
-  const fixed = ['behavior', 'engagement', 'palette', 'master'];
+  const fixed = ['preset', 'behavior', 'engagement', 'palette', 'master'];
   const selectors = ['behavior', 'palette'];
 
   function targets(count) {
@@ -14,7 +14,7 @@ const MidiMap = (() => {
   }
 
   function defaults(count) {
-    return Object.fromEntries(targets(count).map((target, i) => [target, 20 + i]));
+    return Object.fromEntries(targets(count).map((target, i) => [target, 19 + i]));
   }
 
   // Explicit null means unmapped. Keep assignments when lamps leave the patch
@@ -65,6 +65,7 @@ const MidiMap = (() => {
     const target = owner(settings.cc, message.cc);
     if (!target) return;
     const { value } = message;
+    if (target === 'preset') return { target, value };
     if (selectors.includes(target)) {
       const count = counts[target];
       const index = settings.knob[target] ? Math.floor(value * count / 128) : value;
@@ -79,20 +80,27 @@ const MidiMap = (() => {
 
 if (typeof module !== 'undefined') module.exports = MidiMap;
 
-function createMidiController(settings, counts, save, status, control) {
+function createMidiController(settings, counts, save, status, control, keys) {
   const get = selector => document.querySelector(selector);
   const toggle = get('#midi'), button = get('#enable-midi');
   const dialog = get('#midi-dialog'), list = get('#map-list');
   const state = get('#learn-state'), cancel = get('#cancel-learn'), move = get('#move-cc');
   const port = get('#midi-port'), channel = get('#midi-channel');
+  const notePort = get('#note-port'), noteChannel = get('#note-channel');
+  const ccPort = get('#cc-port'), ccChannel = get('#cc-channel');
+  const enableKeys = get('#enable-keys');
   const connections = new Set();
   const rows = new Map();
-  let access, pending, learning, conflict, lampCount;
+  let access, pending, learning, conflict, lampCount, ccOnline;
   let generation = 0;
-  for (let i = 1; i <= 16; i++) channel.add(new Option(i, i));
+  for (const field of [channel, noteChannel, ccChannel]) {
+    for (let i = 1; i <= 16; i++) field.add(new Option(i, i));
+  }
+  channel.value = ccChannel.value = settings.channel;
+  noteChannel.value = settings.noteChannel;
 
   function message(text) {
-    state.textContent = text || (access && !connections.size ? 'Waiting for a MIDI device…' :
+    state.textContent = text || (access && !ccOnline ? 'Waiting for a CC input…' :
       'Choose a control below to start learning.');
   }
 
@@ -132,7 +140,13 @@ function createMidiController(settings, counts, save, status, control) {
   };
   cancel.onclick = () => cancelLearn();
 
-  function receive(event) {
+  function receive(input, event) {
+    const ch = (event.data[0] & 15) + 1;
+    if ((!settings.notePort || settings.notePort === input.id) &&
+        (!settings.noteChannel || settings.noteChannel === ch)) {
+      keys.receive(input.id, event.data);
+    }
+    if (settings.port && settings.port !== input.id) return;
     const msg = MidiMap.read(event.data, settings.channel);
     if (!msg) return;
     // Swallow the entire controller gesture while mapping, including the
@@ -147,15 +161,20 @@ function createMidiController(settings, counts, save, status, control) {
 
   function refreshPorts() {
     const available = Array.from(access?.inputs.values() ?? []).filter(input => input.state !== 'disconnected');
-    port.replaceChildren(new Option('All inputs', ''));
-    for (const input of available) port.add(new Option(input.name || 'MIDI device', input.id));
-    if (settings.port && !available.some(input => input.id === settings.port)) {
-      port.add(new Option('Saved input offline', settings.port));
+    for (const [field, selected] of [[port, settings.port], [ccPort, settings.port], [notePort, settings.notePort]]) {
+      field.replaceChildren(new Option('All inputs', ''));
+      for (const input of available) field.add(new Option(input.name || 'MIDI device', input.id));
+      if (selected && !available.some(input => input.id === selected)) {
+        field.add(new Option('Saved input offline', selected));
+      }
+      field.value = selected;
     }
-    port.value = settings.port;
-    const wanted = available.filter(input => !settings.port || input.id === settings.port);
+    const controllers = available.filter(input => !settings.port || input.id === settings.port);
+    ccOnline = controllers.length > 0;
+    const keyboards = available.filter(input => !settings.notePort || input.id === settings.notePort);
+    const wanted = new Set([...controllers, ...keyboards]);
     for (const input of connections) {
-      if (!wanted.includes(input)) {
+      if (!wanted.has(input)) {
         connections.delete(input);
         input.onmidimessage = null;
         input.close?.().catch(() => {});
@@ -164,16 +183,20 @@ function createMidiController(settings, counts, save, status, control) {
     for (const input of wanted) {
       if (connections.has(input)) continue;
       connections.add(input);
-      input.onmidimessage = receive;
+      input.onmidimessage = event => receive(input, event);
     }
+    keys.connected(keyboards.map(input => input.id));
     toggle.setAttribute('aria-pressed', Boolean(access));
-    toggle.title = access ? 'Stop listening for MIDI' : 'Listen for MIDI control changes';
-    button.textContent = access ? 'MIDI on' : 'Enable MIDI';
-    button.setAttribute('aria-pressed', Boolean(access));
+    toggle.title = access ? 'Stop listening for MIDI' : 'Listen for MIDI notes and control changes';
+    for (const field of [button, enableKeys]) {
+      field.textContent = access ? 'MIDI on' : 'Enable MIDI';
+      field.setAttribute('aria-pressed', Boolean(access));
+    }
+    get('#key-error').hidden = true;
     if (!access) return;
-    const label = wanted.length === 1 ? wanted[0].name || 'MIDI' : wanted.length + ' MIDI inputs';
-    status('midi', (wanted.length ? label : 'Waiting for MIDI input') +
-      (settings.channel ? ' · Channel ' + settings.channel : ' · All channels'));
+    const label = controllers.length === 1 ? controllers[0].name || 'MIDI' : controllers.length + ' MIDI inputs';
+    status('midi', (controllers.length ? 'CC · ' + label : 'Waiting for CC input') +
+      (settings.channel ? ' · Channel ' + settings.channel : ' · All channels'), !controllers.length);
     if (learning) promptLearn();
     else if (!conflict) message();
   }
@@ -191,7 +214,7 @@ function createMidiController(settings, counts, save, status, control) {
     if (access) return;
     if (pending) return pending;
     const token = ++generation;
-    toggle.disabled = button.disabled = true;
+    toggle.disabled = button.disabled = enableKeys.disabled = true;
     pending = (async () => {
       try {
         const handle = await navigator.requestMIDIAccess({ sysex: false });
@@ -205,27 +228,41 @@ function createMidiController(settings, counts, save, status, control) {
         const error = navigator.requestMIDIAccess ? 'Allow MIDI in site settings and try again.' :
           'Web MIDI unavailable. Try desktop Chrome or Edge.';
         status('midi', error, true);
+        get('#key-error').textContent = error;
+        get('#key-error').hidden = false;
         message(error);
       }
     })();
     await pending;
     pending = null;
-    toggle.disabled = button.disabled = false;
+    toggle.disabled = button.disabled = enableKeys.disabled = false;
   }
 
   function promptLearn() {
     const hint = !access ? 'Allow MIDI access, then move a control for ' :
-      !connections.size ? 'Connect a MIDI input to learn ' : 'Move a knob or fader for ';
+      !ccOnline ? 'Connect a CC input to learn ' : 'Move a knob or fader for ';
     message(hint + MidiMap.name(learning) + (settings.channel ? ' on channel ' + settings.channel : '') + '.');
   }
 
-  toggle.onclick = button.onclick = () => access ? stop() : enable();
-  port.onchange = channel.onchange = () => {
-    settings.port = port.value;
-    settings.channel = Number(channel.value);
+  toggle.onclick = button.onclick = enableKeys.onclick = () => access ? stop() : enable();
+  port.onchange = channel.onchange = ccPort.onchange = ccChannel.onchange = event => {
+    const fromKeys = event.target === ccPort || event.target === ccChannel;
+    settings.port = fromKeys ? ccPort.value : port.value;
+    settings.channel = Number(fromKeys ? ccChannel.value : channel.value);
+    channel.value = ccChannel.value = settings.channel;
     save();
     refreshPorts();
   };
+  notePort.onchange = noteChannel.onchange = () => {
+    settings.notePort = notePort.value;
+    settings.noteChannel = Number(noteChannel.value);
+    keys.reset();
+    save();
+    refreshPorts();
+  };
+  get('#keys-dialog').addEventListener('beforetoggle', event => {
+    if (event.newState === 'open') refreshPorts();
+  });
 
   function addRow(target) {
     const title = MidiMap.name(target);
@@ -263,7 +300,7 @@ function createMidiController(settings, counts, save, status, control) {
         cancelLearn(title + ' uses ' + mode.selectedOptions[0].textContent + '.');
       };
     } else {
-      mode.textContent = '0–127';
+      mode.textContent = target === 'preset' ? 'Slot 0–127' : '0–127';
     }
     const learn = document.createElement('button');
     learn.setAttribute('aria-label', 'Learn ' + title);

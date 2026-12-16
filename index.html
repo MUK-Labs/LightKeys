@@ -10,14 +10,18 @@
   <script defer src="dmx.js"></script>
   <script defer src="stage.js"></script>
   <script defer src="behaviors.js"></script>
+  <script defer src="notes.js"></script>
   <script defer src="midi.js"></script>
   <script defer src="inputs.js"></script>
+  <script defer src="presets.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="microphone" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6"/></symbol>
     <symbol id="piano" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M8.5 4v16m7-16v16"/><path stroke-width="4" d="M8.5 5v7m7-7v7"/></symbol>
+    <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-5-7 5z"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15m-8 4v7m4-7v7"/></symbol>
     <symbol id="plug" viewBox="0 0 24 24"><path d="M8 3v6m8-6v6M5 9h14m-12 0v4a5 5 0 0 0 10 0V9m-5 9v4"/></symbol>
     <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6C12 12.5 12 13 12 14m0 3h.01"/></symbol>
     <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
@@ -35,6 +39,7 @@
     <div class="wrap bar">
       <h1><svg class="logo" viewBox="0 0 36 32" aria-hidden="true"><path d="M2 24 10 8m1 20L23 4m-3 24L30 8m-1 16 4-8"/></svg>LightKeys</h1>
       <span class="status" role="status">Preview mode</span>
+      <button id="presets" aria-haspopup="dialog" aria-label="Presets" title="Save and recall presets"><svg><use href="#bookmark"/></svg><span class="preset-label">Presets</span><span id="last-slot" hidden></span></button>
       <button class="accent" id="usb"><svg><use href="#plug"/></svg><span>Connect USB</span></button>
       <button class="icon" id="guide" title="Quick guide" aria-label="Quick guide"><svg><use href="#help"/></svg></button>
     </div>
@@ -74,7 +79,8 @@
             </div>
             <div class="sources">
               <button id="mic" aria-label="Microphone" aria-pressed="false" title="Use microphone for Engagement"><svg><use href="#microphone"/></svg><span>Mic</span></button>
-              <button id="midi" aria-pressed="false" title="Listen for MIDI control changes"><svg><use href="#piano"/></svg>MIDI</button>
+              <button id="midi" aria-pressed="false" title="Listen for MIDI notes and control changes">MIDI</button>
+              <button id="keys" aria-haspopup="dialog" title="Piano input and note mappings"><svg><use href="#piano"/></svg>Keys</button>
               <button id="learn" aria-label="MIDI Learn" aria-haspopup="dialog"><span>MIDI </span>Learn</button>
               <button id="settings" title="Input settings" aria-label="Input settings"><svg><use href="#sliders"/></svg></button>
             </div>
@@ -90,6 +96,8 @@
           <div id="input-state" hidden>
             <span id="mic-state" role="status" hidden></span>
             <span id="midi-state" role="status" hidden></span>
+            <span id="key-status" hidden></span>
+            <span id="key-root" hidden></span>
           </div>
         </section>
       </section>
@@ -123,6 +131,87 @@
     </article>
   </template>
 
+  <template id="preset-row">
+    <div class="preset-row">
+      <span class="slot-id"></span>
+      <div class="preset-summary"><strong></strong><small></small></div>
+      <div class="levels" aria-hidden="true"></div>
+      <button class="recall">Recall</button>
+      <button class="icon remove" title="Delete preset"><svg><use href="#trash"/></svg></button>
+    </div>
+  </template>
+  <div id="recall-note" role="status" hidden></div>
+  <dialog id="preset-dialog" aria-labelledby="preset-title">
+    <div class="map-top">
+      <h2 id="preset-title">Presets</h2>
+      <span id="preset-range"></span>
+      <button class="icon cancel" aria-label="Close presets"><svg><use href="#cross"/></svg></button>
+    </div>
+    <form id="preset-form">
+      <label>Slot<input id="slot" type="number" min="0" max="127" required></label>
+      <label>Preset name<input id="preset-name" type="text" placeholder="Opening" maxlength="64" autocomplete="off"></label>
+      <button class="accent" type="submit">Save preset</button>
+    </form>
+    <p id="preset-help">Save behavior, base Engagement, palette, lamp levels and Keys mappings. Master, blackout and MIDI routing stay independent.</p>
+    <p id="preset-mic" hidden>Mic is live. It takes priority over both the saved Engagement level and the note input.</p>
+    <p id="bank-error" role="alert" hidden></p>
+    <div id="bank-list" aria-label="Saved presets"></div>
+    <footer>
+      <span id="bank-status" role="status"></span>
+      <input id="bank-file" type="file" accept=".json,application/json" hidden>
+      <button id="bank-import">Import</button>
+      <button id="bank-export">Export JSON</button>
+    </footer>
+  </dialog>
+  <dialog id="bank-confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <footer>
+      <button class="cancel">Cancel</button>
+      <button id="bank-replace" hidden>Replace bank</button>
+      <button class="accent" id="bank-accept"></button>
+    </footer>
+  </dialog>
+  <dialog id="keys-dialog" aria-labelledby="keys-title">
+    <div class="map-top">
+      <h2 id="keys-title">Piano &amp; MIDI</h2>
+      <button id="enable-keys">Enable MIDI</button>
+    </div>
+    <p id="key-setup"></p>
+    <p id="key-error" role="alert" hidden></p>
+    <div class="routing">
+      <label>Note input<select id="note-port"><option value="">All inputs</option></select></label>
+      <label>Channel<select id="note-channel" aria-label="Note channel"><option value="0">All</option></select></label>
+      <label>CC input<select id="cc-port"><option value="">All inputs</option></select></label>
+      <label>Channel<select id="cc-channel" aria-label="CC channel"><option value="0">All</option></select></label>
+    </div>
+    <div class="key-schemes">
+      <label>Notes → Engagement
+        <select id="key-energy">
+          <option value="off">Off</option>
+          <option value="velocity">Velocity</option>
+          <option value="tension">Tension</option>
+        </select>
+        <span id="energy-description"></span>
+      </label>
+      <label>Root → Color
+        <select id="key-color">
+          <option value="off">Off</option>
+          <option value="scriabin">Scriabin</option>
+          <option value="rimsky">Rimsky-Korsakov</option>
+        </select>
+        <span id="color-description"></span>
+      </label>
+    </div>
+    <div class="map-top">
+      <span id="key-monitor">0 notes</span>
+      <button id="clear-keys" title="Clear held notes and sustain">Clear notes</button>
+    </div>
+    <div id="keyboard" role="group" aria-label="Play notes"></div>
+    <p>Select a behavior such as Wander to see Engagement move the lights. Color also works in Manual.</p>
+    <p id="key-save-error" role="alert" hidden>Storage unavailable. Changes last only for this session.</p>
+    <footer><button class="accent cancel">Done</button></footer>
+  </dialog>
   <dialog id="input-dialog" aria-labelledby="settings-title">
     <form>
       <h2 id="settings-title">Input settings</h2>
@@ -145,7 +234,7 @@
     </div>
     <p>Click Learn, then move a knob or fader. You can also type a CC number or clear the field to unassign it.</p>
     <div class="map-source">
-      <label>Device<select id="midi-port"><option value="">All inputs</option></select></label>
+      <label>CC input<select id="midi-port"><option value="">All inputs</option></select></label>
       <label>Channel<select id="midi-channel"><option value="0">All</option></select></label>
     </div>
     <div class="map-status">
@@ -154,7 +243,7 @@
       <button id="cancel-learn" hidden>Cancel</button>
     </div>
     <div id="map-list" role="group" aria-label="Control assignments"></div>
-    <div class="map-note">Use <strong>Number</strong> for exact values in Ableton or <strong>Knob</strong> for a full sweep. MIDI control pauses while this window is open.</div>
+    <div class="map-note">Use <strong>Number</strong> for exact values in Ableton or <strong>Knob</strong> for a full sweep. CC control pauses here. Choose a separate note input in Keys.</div>
     <div id="save-error" role="alert" hidden>Storage unavailable. Changes last only for this session.</div>
     <footer>
       <button id="reset-map">Reset defaults</button>
@@ -217,8 +306,12 @@
     <h3>Animate the lamps</h3>
     <p>Choose a Behavior, then move Engagement or enable Mic. Try Wander for a drifting spotlight, Accents for loud attacks, Momentum for a long build or Beat chase for a kick drum. The lamp faders set maximum levels. Choose 0 · Manual to return to them.</p>
     <p>Enable MIDI to control LightKeys from Ableton or a controller. Open MIDI Learn to see the current CCs and assign knobs or sliders. The settings button adjusts mic gain and threshold.</p>
+    <h3>Play with a piano</h3>
+    <p>Open Keys to choose separate note and CC inputs. Try Velocity or Tension with Wander. Add Scriabin or Rimsky-Korsakov for chord colors. Mic takes priority over note energy. Use the on-screen keys to try it without a controller.</p>
     <h3>Choose a palette by number</h3>
     <p>0 Spectrum · 1 Sunset · 2 Ocean · 3 Bloom · 4 White. A palette change stops Auto cycle and keeps the current behavior, master and lamp levels.</p>
+    <h3>Save and recall presets</h3>
+    <p>Open Presets, choose a slot from 0 to 127 and save the current setup. Use Recall or send the slot number on CC 19 by default. Change the assignment in MIDI Learn. Export the bank as JSON to keep it with a piece or import it on another computer.</p>
     <h3>Use the screen as a light</h3>
     <p>Choose Screen light to fill this display with one lamp’s color. Tap to show the controls and choose another lamp. Press Escape or × to return.</p>
     <h3>Control real lights</h3>

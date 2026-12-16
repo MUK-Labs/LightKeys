@@ -53,7 +53,7 @@ test('existing settings migrate and survive a save, including CC zero and cleare
   const settings = mapped({ behavior: 22, engagement: 31 });
   assert.equal(settings.cc.behavior, 22);
   assert.equal(settings.cc.engagement, 31);
-  assert.equal(new Set(Object.values(settings.cc)).size, 12);
+  assert.equal(new Set(Object.values(settings.cc)).size, 13);
   settings.cc.palette = 0;
   settings.knob.palette = true;
   settings.cc.lamp2 = null;
@@ -68,8 +68,20 @@ test('resizing keeps assignments unique up to 56 lamps', () => {
   cc.lamp1 = 32;
   MidiMap.extend(cc, 56);
   assert.equal(cc.lamp1, 32);
-  assert.equal(new Set(Object.values(cc)).size, 60);
+  assert.equal(new Set(Object.values(cc)).size, 61);
   assert.ok(Object.values(cc).every(value => value >= 0 && value <= 127));
   MidiMap.extend(cc, 2);
   assert.equal(cc.lamp56, 79);
+});
+
+test('preset recall is an exact 7-bit slot and preserves previously learned controls', () => {
+  for (let slot = 0; slot <= 127; slot++) {
+    assert.deepEqual(decode(19, slot), { target: 'preset', value: slot });
+  }
+  const settings = mapped({ cc: { lamp2: 19, behavior: 61 } });
+  assert.equal(settings.cc.lamp2, 19);
+  assert.equal(settings.cc.behavior, 61);
+  assert.notEqual(settings.cc.preset, 19);
+  assert.equal(decode(settings.cc.preset, 77, settings).value, 77);
+  assert.equal(decode(19, 77, settings).target, 'lamp2');
 });
