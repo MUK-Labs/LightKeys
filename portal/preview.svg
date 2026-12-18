@@ -1,0 +1,55 @@
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity=".1"/></linearGradient>
+<mask id="air"><rect width="600" height="270" fill="url(#fade)"/></mask>
+<filter id="soft" x="-80%" y="-200%" width="260%" height="500%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+<rect width="600" height="320" fill="#090d16"/>
+<path d="M0 225H600V320H0Z" fill="#101620"/>
+<g fill="#ff4960">
+<ellipse cx="62" cy="227" rx="43" ry="9" filter="url(#soft)"/>
+<path d="M52 74h20l40 153h-100Z" mask="url(#air)" opacity=".72"/>
+<ellipse cx="62" cy="74" rx="13" ry="4"/>
+<ellipse cx="62" cy="74" rx="8" ry="2" fill="white"/>
+<rect x="45" y="263" width="34" height="3" rx="1"/></g>
+<g fill="#ff805a">
+<ellipse cx="130" cy="227" rx="43" ry="9" filter="url(#soft)"/>
+<path d="M120 74h20l40 153h-100Z" mask="url(#air)" opacity=".72"/>
+<ellipse cx="130" cy="74" rx="13" ry="4"/>
+<ellipse cx="130" cy="74" rx="8" ry="2" fill="white"/>
+<rect x="113" y="258" width="34" height="3" rx="1"/></g>
+<g fill="#ffe132">
+<ellipse cx="198" cy="227" rx="43" ry="9" filter="url(#soft)"/>
+<path d="M188 74h20l40 153h-100Z" mask="url(#air)" opacity=".72"/>
+<ellipse cx="198" cy="74" rx="13" ry="4"/>
+<ellipse cx="198" cy="74" rx="8" ry="2" fill="white"/>
+<rect x="181" y="248" width="34" height="3" rx="1"/></g>
+<g fill="#43ee92">
+<ellipse cx="266" cy="227" rx="43" ry="9" filter="url(#soft)"/>
+<path d="M256 74h20l40 153h-100Z" mask="url(#air)" opacity=".72"/>
+<ellipse cx="266" cy="74" rx="13" ry="4"/>
+<ellipse cx="266" cy="74" rx="8" ry="2" fill="white"/>
+<rect x="249" y="253" width="34" height="3" rx="1"/></g>
+<g fill="#67ddff">
+<ellipse cx="334" cy="227" rx="43" ry="9" filter="url(#soft)"/>
+<path d="M324 74h20l40 153h-100Z" mask="url(#air)" opacity=".72"/>
+<ellipse cx="334" cy="74" rx="13" ry="4"/>
+<ellipse cx="334" cy="74" rx="8" ry="2" fill="white"/>
+<rect x="317" y="243" width="34" height="3" rx="1"/></g>
+<g fill="#4488ff">
+<ellipse cx="402" cy="227" rx="43" ry="9" filter="url(#soft)"/>
+<path d="M392 74h20l40 153h-100Z" mask="url(#air)" opacity=".72"/>
+<ellipse cx="402" cy="74" rx="13" ry="4"/>
+<ellipse cx="402" cy="74" rx="8" ry="2" fill="white"/>
+<rect x="385" y="248" width="34" height="3" rx="1"/></g>
+<g fill="#b580ff">
+<ellipse cx="470" cy="227" rx="43" ry="9" filter="url(#soft)"/>
+<path d="M460 74h20l40 153h-100Z" mask="url(#air)" opacity=".72"/>
+<ellipse cx="470" cy="74" rx="13" ry="4"/>
+<ellipse cx="470" cy="74" rx="8" ry="2" fill="white"/>
+<rect x="453" y="258" width="34" height="3" rx="1"/></g>
+<g fill="#ff95cb">
+<ellipse cx="538" cy="227" rx="43" ry="9" filter="url(#soft)"/>
+<path d="M528 74h20l40 153h-100Z" mask="url(#air)" opacity=".72"/>
+<ellipse cx="538" cy="74" rx="13" ry="4"/>
+<ellipse cx="538" cy="74" rx="8" ry="2" fill="white"/>
+<rect x="521" y="263" width="34" height="3" rx="1"/></g>
+</svg>

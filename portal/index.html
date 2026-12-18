@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LightKeys · From MIDI to light</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#0d1017;color:#efeff6;font:13px/1.45 system-ui,sans-serif;color-scheme:dark}
+main{max-width:760px;margin:auto}
+header,.keys,label{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{color:#b1b8c9;font:11px monospace;letter-spacing:.07em}
+button,select{background:#1b2130;border:1px solid #41495a;border-radius:5px;color:inherit;padding:9px;font:inherit;cursor:pointer}
+button{flex:1;min-width:60px}
+button[aria-pressed=true]{background:var(--hue);color:#10121b;border-color:transparent;font-weight:650}
+:focus-visible{outline:2px solid white;outline-offset:3px}
+.stage{display:flex;overflow:hidden;padding:0 6%;margin:16px 0;background:linear-gradient(#05070d 75%,#151924 75%);height:132px}
+.lamp{position:relative;flex:1;background:radial-gradient(ellipse 42% 3% at 50% 7%,white,var(--hue) 65%,transparent 100%)}
+.lamp:before,.lamp:after{content:"";position:absolute;inset:8% -48% 16%;background:linear-gradient(var(--hue),transparent 120%);clip-path:polygon(35% 0,65% 0,100% 100%,0 100%);opacity:.62;mix-blend-mode:screen}
+.lamp:after{inset:68% -45% 3%;background:radial-gradient(ellipse,var(--hue),transparent 70%);clip-path:none}
+label{margin-top:16px}input{flex:1;min-width:70px;width:25%;accent-color:var(--hue)}
+p{margin:14px 0 0;color:#b1b8c9;font-size:12px}
+output{font:12px monospace;color:var(--hue)}
+</style>
+</head>
+<body>
+<main>
+<header>LIGHTKEYS / 08 LAMPS <select aria-label="Colour mapping"><option>Scriabin</option><option>Rimsky-Korsakov</option></select></header>
+<div class="stage" aria-hidden="true"></div>
+<div class="keys" role="group" aria-label="Simulated MIDI chord">
+<button data-notes="60 64 67">C</button><button data-notes="62 65 69">Dm</button><button data-notes="67 71 74">G</button><button data-notes="57 60 64">Am</button>
+</div>
+<label>Master · CC 23 <input type="range" min="0" max="127" value="100" aria-label="Master brightness"><output></output></label>
+<p role="status"></p>
+<p>Select a chord, then switch colour mappings. Silent simulation without MIDI or DMX hardware.</p>
+</main>
+<script>
+const stage=document.querySelector('.stage'), keys=[...document.querySelectorAll('button')];
+const scheme=document.querySelector('select'), master=document.querySelector('input');
+// Selected roots from the two interpretations in notes.js.
+const colours=[['#ff2525','#ffe132','#ff805a','#43ee62'],['#ffffff','#ffdd6e','#da9c48','#ff95cb']];
+const names=[['red','yellow','orange','green'],['white','warm yellow','ochre','pink']];
+let chord=0;
+for(let i=0;i<8;i++){
+  const lamp=document.createElement('span');
+  lamp.className='lamp';
+  stage.append(lamp);
+}
+function draw(){
+  const row=scheme.selectedIndex;
+  document.body.style.setProperty('--hue',colours[row][chord]);
+  keys.forEach((key,i)=>key.setAttribute('aria-pressed',String(i===chord)));
+  stage.style.opacity=master.value/127;
+  document.querySelector('output').value=master.value+' / 127';
+  document.querySelector('[role=status]').textContent='MIDI '+keys[chord].dataset.notes+' → '+names[row][chord]+' · Full dimmers at DMX '+Math.round(master.value*255/127)+'/255';
+}
+keys.forEach((key,i)=>key.onclick=()=>{chord=i;draw()});
+scheme.onchange=master.oninput=draw;
+draw();
+const token=new URLSearchParams(location.search).get('prlToken');
+if(token && parent!==window){
+  new ResizeObserver(()=>parent.postMessage({type:'prl:resize',token,height:document.body.offsetHeight},'*')).observe(document.body);
+  parent.postMessage({type:'prl:ready',token},'*');
+}
+</script>
+</body>
+</html>

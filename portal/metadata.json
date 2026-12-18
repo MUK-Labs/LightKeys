@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "title": "LightKeys",
+  "description": "Play a chord to colour the stage. LightKeys maps MIDI notes and control changes to lighting behaviours, palettes and dimmers. Preview the rig in your browser or send a DMX universe through an ENTTEC DMX USB Pro.",
+  "category": "performance",
+  "format": "Browser lighting desk",
+  "status": "active",
+  "people": ["Adrián Artacho"],
+  "tags": ["MIDI", "DMX", "Lighting", "Interaction"],
+  "preview": "./preview.svg",
+  "previewAlt": "Eight coloured beams fall across a dark stage above a row of MIDI notes.",
+  "embed": "./index.html",
+  "project": "https://muk-labs.github.io/LightKeys/",
+  "repository": "https://github.com/MUK-Labs/LightKeys",
+  "documentation": "https://github.com/MUK-Labs/LightKeys/blob/main/GUIDE.md"
+}
